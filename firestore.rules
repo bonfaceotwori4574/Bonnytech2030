@@ -1,0 +1,404 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'bonfaceotwori1999@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapSuperAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+             data.nationalId is string && data.nationalId.size() >= 4 && data.nationalId.size() <= 32 &&
+             data.role in ['CUSTOMER', 'LOAN_OFFICER', 'ADMIN', 'SUPER_ADMIN'] &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED', 'LOCKED'] &&
+             (!('suspensionReason' in data) || (data.suspensionReason is string && data.suspensionReason.size() <= 300)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.residentialAddress is string && data.residentialAddress.size() >= 2 && data.residentialAddress.size() <= 200 &&
+             data.employmentStatus is string && data.employmentStatus.size() >= 2 && data.employmentStatus.size() <= 40 &&
+             data.employerOrBusinessName is string && data.employerOrBusinessName.size() >= 1 && data.employerOrBusinessName.size() <= 120 &&
+             data.monthlyIncomeKes is number && data.monthlyIncomeKes >= 0 && data.monthlyIncomeKes <= 100000000 &&
+             data.existingObligationsKes is number && data.existingObligationsKes >= 0 && data.existingObligationsKes <= 100000000 &&
+             data.nextOfKinName is string && data.nextOfKinName.size() >= 2 && data.nextOfKinName.size() <= 100 &&
+             data.nextOfKinPhone is string && data.nextOfKinPhone.size() >= 7 && data.nextOfKinPhone.size() <= 24 &&
+             data.nextOfKinRelationship is string && data.nextOfKinRelationship.size() >= 2 && data.nextOfKinRelationship.size() <= 40 &&
+             data.creditScore is int && data.creditScore >= 300 && data.creditScore <= 850 &&
+             data.loanLimitKes is number && data.loanLimitKes >= 0 && data.loanLimitKes <= 50000000 &&
+             data.loyaltyPoints is int && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 10000000 &&
+             data.referralCode is string && data.referralCode.size() >= 3 && data.referralCode.size() <= 32 &&
+             data.kycStatus in ['PENDING', 'VERIFIED', 'REJECTED', 'MORE_INFO_REQUIRED'] &&
+             data.phoneVerified is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLoanProduct(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 500 &&
+             data.minAmountKes is number && data.minAmountKes > 0 &&
+             data.maxAmountKes is number && data.maxAmountKes >= data.minAmountKes &&
+             data.minDurationDays is int && data.minDurationDays >= 1 &&
+             data.maxDurationDays is int && data.maxDurationDays >= data.minDurationDays &&
+             data.annualInterestRatePercent is number && data.annualInterestRatePercent >= 0 && data.annualInterestRatePercent <= 500 &&
+             data.processingFeePercent is number && data.processingFeePercent >= 0 && data.processingFeePercent <= 50 &&
+             data.interestMethod in ['FLAT_RATE', 'REDUCING_BALANCE'] &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLoanApplication(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+             data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 80 &&
+             data.requestedAmountKes is number && data.requestedAmountKes > 0 && data.requestedAmountKes <= 50000000 &&
+             (!('approvedAmountKes' in data) || (data.approvedAmountKes is number && data.approvedAmountKes >= 0)) &&
+             data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
+             data.repaymentFrequency in ['WEEKLY', 'BIWEEKLY', 'MONTHLY'] &&
+             data.interestMethod in ['FLAT_RATE', 'REDUCING_BALANCE'] &&
+             data.purpose is string && data.purpose.size() >= 2 && data.purpose.size() <= 250 &&
+             data.calculatedTotalRepayableKes is number && data.calculatedTotalRepayableKes >= data.requestedAmountKes &&
+             data.assessmentScore is int && data.assessmentScore >= 0 && data.assessmentScore <= 1000 &&
+             data.status in ['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'MORE_INFO_REQUIRED', 'DISBURSED'] &&
+             data.decisionType in ['AUTO', 'MANUAL', 'PENDING'] &&
+             data.decisionReason is string && data.decisionReason.size() >= 2 && data.decisionReason.size() <= 500 &&
+             data.agreementAccepted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidApprovedLoan(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.applicationId is string && data.applicationId.size() >= 1 && data.applicationId.size() <= 128 &&
+             data.accountNumber is string && data.accountNumber.size() >= 3 && data.accountNumber.size() <= 40 &&
+             data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 80 &&
+             data.principalKes is number && data.principalKes > 0 &&
+             data.totalPayableKes is number && data.totalPayableKes >= data.principalKes &&
+             data.amountRepaidKes is number && data.amountRepaidKes >= 0 &&
+             data.outstandingBalanceKes is number && data.outstandingBalanceKes >= 0 &&
+             data.status in ['ACTIVE', 'OVERDUE', 'SETTLED', 'RESTRUCTURED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMpesaPayment(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.loanId is string && data.loanId.size() >= 1 && data.loanId.size() <= 128 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 9 && data.phoneNumber.size() <= 20 &&
+             data.amountKes is number && data.amountKes > 0 && data.amountKes <= 50000000 &&
+             data.checkoutRequestId is string && data.checkoutRequestId.size() >= 4 && data.checkoutRequestId.size() <= 128 &&
+             (!('mpesaReceiptNumber' in data) || (data.mpesaReceiptNumber is string && data.mpesaReceiptNumber.size() <= 64)) &&
+             data.status in ['STK_INITIATED', 'CONFIRMED', 'FAILED', 'RECONCILED_MANUAL'] &&
+             data.paymentType in ['PARTIAL', 'INSTALMENT', 'FULL_SETTLEMENT', 'EARLY_SETTLEMENT', 'OVERDUE'] &&
+             data.reconciled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 1000 &&
+             data.readStatus is bool &&
+             data.dedupKey is string && data.dedupKey.size() >= 2 && data.dedupKey.size() <= 160 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+             data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 140 &&
+             data.description is string && data.description.size() >= 4 && data.description.size() <= 2000 &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+             (!('adminResponse' in data) || (data.adminResponse is string && data.adminResponse.size() <= 2000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRole(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.role in ['LOAN_OFFICER', 'ADMIN', 'SUPER_ADMIN'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSystemSettings(data) {
+      return data.paybillNumber is string && data.paybillNumber.size() >= 4 && data.paybillNumber.size() <= 20 &&
+             data.autoApprovalEnabled is bool &&
+             data.autoApproveMinScore is int && data.autoApproveMinScore >= 300 && data.autoApproveMinScore <= 850 &&
+             data.autoApproveMaxAmountKes is number && data.autoApproveMaxAmountKes >= 0 &&
+             data.remindersEnabled is bool &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapSuperAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'CUSTOMER' &&
+                       incoming().accountStatus == 'ACTIVE' &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'email', 'phone', 'nationalId', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'email', 'phone', 'nationalId', 'role', 'accountStatus', 'suspensionReason', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           isOwner(userId) &&
+                           incoming().role == existing().role &&
+                           incoming().accountStatus == existing().accountStatus &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'nationalId', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+
+      match /profiles/{profileId} {
+        allow get: if isValidId(userId) && isValidId(profileId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapSuperAdmin();
+
+        allow create: if isValidId(userId) && isValidId(profileId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().kycStatus == 'PENDING' &&
+                         incoming().keys().hasAll(['userId', 'residentialAddress', 'employmentStatus', 'employerOrBusinessName', 'monthlyIncomeKes', 'existingObligationsKes', 'nextOfKinName', 'nextOfKinPhone', 'nextOfKinRelationship', 'creditScore', 'loanLimitKes', 'loyaltyPoints', 'referralCode', 'kycStatus', 'phoneVerified', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'residentialAddress', 'employmentStatus', 'employerOrBusinessName', 'monthlyIncomeKes', 'existingObligationsKes', 'nextOfKinName', 'nextOfKinPhone', 'nextOfKinRelationship', 'creditScore', 'loanLimitKes', 'loyaltyPoints', 'referralCode', 'kycStatus', 'phoneVerified', 'createdAt', 'updatedAt']) &&
+                         isValidCustomerProfile(incoming());
+
+        allow update: if isValidId(userId) && isValidId(profileId) &&
+                         isValidCustomerProfile(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             incoming().creditScore == existing().creditScore &&
+                             incoming().loanLimitKes == existing().loanLimitKes &&
+                             incoming().kycStatus == existing().kycStatus &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['residentialAddress', 'employmentStatus', 'employerOrBusinessName', 'monthlyIncomeKes', 'existingObligationsKes', 'nextOfKinName', 'nextOfKinPhone', 'nextOfKinRelationship', 'phoneVerified', 'loyaltyPoints', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if false;
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapSuperAdmin();
+
+        allow create: if isValidId(userId) && isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'category', 'title', 'message', 'readStatus', 'dedupKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'category', 'title', 'message', 'readStatus', 'dedupKey', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming());
+
+        allow update: if isValidId(userId) && isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readStatus', 'updatedAt']);
+
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    match /loan_products/{productId} {
+      allow get: if isValidId(productId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(productId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll(['name', 'description', 'minAmountKes', 'maxAmountKes', 'minDurationDays', 'maxDurationDays', 'annualInterestRatePercent', 'processingFeePercent', 'interestMethod', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'minAmountKes', 'maxAmountKes', 'minDurationDays', 'maxDurationDays', 'annualInterestRatePercent', 'processingFeePercent', 'interestMethod', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidLoanProduct(incoming());
+
+      allow update: if isValidId(productId) &&
+                       isAdmin() &&
+                       isValidLoanProduct(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'minAmountKes', 'maxAmountKes', 'minDurationDays', 'maxDurationDays', 'annualInterestRatePercent', 'processingFeePercent', 'interestMethod', 'active', 'updatedAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    match /loan_applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapSuperAdmin());
+
+      allow create: if isValidId(applicationId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'productId', 'productName', 'requestedAmountKes', 'durationDays', 'repaymentFrequency', 'interestMethod', 'purpose', 'calculatedTotalRepayableKes', 'assessmentScore', 'status', 'decisionType', 'decisionReason', 'agreementAccepted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'productId', 'productName', 'requestedAmountKes', 'approvedAmountKes', 'durationDays', 'repaymentFrequency', 'interestMethod', 'purpose', 'calculatedTotalRepayableKes', 'assessmentScore', 'status', 'decisionType', 'decisionReason', 'agreementAccepted', 'createdAt', 'updatedAt']) &&
+                       isValidLoanApplication(incoming());
+
+      allow update: if isValidId(applicationId) &&
+                       isSignedIn() &&
+                       isValidLoanApplication(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           existing().userId == request.auth.uid &&
+                           existing().status in ['PENDING', 'MORE_INFO_REQUIRED', 'APPROVED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['purpose', 'agreementAccepted', 'status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    match /approved_loans/{loanId} {
+      allow get: if isValidId(loanId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapSuperAdmin());
+
+      allow create: if isValidId(loanId) &&
+                       isSignedIn() &&
+                       (incoming().userId == request.auth.uid || isAdmin()) &&
+                       incoming().keys().hasAll(['userId', 'applicationId', 'accountNumber', 'productName', 'principalKes', 'totalPayableKes', 'amountRepaidKes', 'outstandingBalanceKes', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'applicationId', 'accountNumber', 'productName', 'principalKes', 'totalPayableKes', 'amountRepaidKes', 'outstandingBalanceKes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidApprovedLoan(incoming());
+
+      allow update: if isValidId(loanId) &&
+                       isSignedIn() &&
+                       isValidApprovedLoan(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           existing().userId == request.auth.uid &&
+                           existing().status != 'SETTLED' &&
+                           incoming().amountRepaidKes >= existing().amountRepaidKes &&
+                           incoming().outstandingBalanceKes <= existing().outstandingBalanceKes &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['amountRepaidKes', 'outstandingBalanceKes', 'status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    match /mpesa_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapSuperAdmin());
+
+      allow create: if isValidId(paymentId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'loanId', 'phoneNumber', 'amountKes', 'checkoutRequestId', 'status', 'paymentType', 'reconciled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'loanId', 'phoneNumber', 'amountKes', 'checkoutRequestId', 'mpesaReceiptNumber', 'status', 'paymentType', 'reconciled', 'createdAt', 'updatedAt']) &&
+                       isValidMpesaPayment(incoming());
+
+      allow update: if isValidId(paymentId) &&
+                       isSignedIn() &&
+                       isValidMpesaPayment(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'STK_INITIATED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['mpesaReceiptNumber', 'status', 'reconciled', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapSuperAdmin());
+
+      allow create: if isValidId(ticketId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['userId', 'category', 'subject', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'category', 'subject', 'description', 'status', 'adminResponse', 'createdAt', 'updatedAt']) &&
+                       isValidSupportTicket(incoming());
+
+      allow update: if isValidId(ticketId) &&
+                       isSignedIn() &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           existing().userId == request.auth.uid &&
+                           existing().status != 'RESOLVED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isBootstrapSuperAdmin());
+      allow list: if isBootstrapSuperAdmin();
+      allow create, update: if isValidId(adminUid) &&
+                               isBootstrapSuperAdmin() &&
+                               isValidAdminRole(incoming());
+      allow delete: if isValidId(adminUid) && isBootstrapSuperAdmin();
+    }
+
+    match /system_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isBootstrapSuperAdmin();
+      allow create, update: if isValidId(settingId) &&
+                               isAdmin() &&
+                               isValidSystemSettings(incoming());
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Core authenticated user account with role and security status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "nationalId": { "type": "string" },
+        "role": { "type": "string", "enum": ["CUSTOMER", "LOAN_OFFICER", "ADMIN", "SUPER_ADMIN"] },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "LOCKED"] },
+        "suspensionReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "email", "phone", "nationalId", "role", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Customer KYC, employment, next-of-kin, credit limit, and loyalty details",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "residentialAddress": { "type": "string" },
+        "employmentStatus": { "type": "string" },
+        "employerOrBusinessName": { "type": "string" },
+        "monthlyIncomeKes": { "type": "number" },
+        "existingObligationsKes": { "type": "number" },
+        "nextOfKinName": { "type": "string" },
+        "nextOfKinPhone": { "type": "string" },
+        "nextOfKinRelationship": { "type": "string" },
+        "creditScore": { "type": "integer" },
+        "loanLimitKes": { "type": "number" },
+        "loyaltyPoints": { "type": "integer" },
+        "referralCode": { "type": "string" },
+        "kycStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED", "MORE_INFO_REQUIRED"] },
+        "phoneVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "residentialAddress", "employmentStatus", "employerOrBusinessName", "monthlyIncomeKes", "existingObligationsKes", "nextOfKinName", "nextOfKinPhone", "nextOfKinRelationship", "creditScore", "loanLimitKes", "loyaltyPoints", "referralCode", "kycStatus", "phoneVerified", "createdAt", "updatedAt"]
+    },
+    "LoanProduct": {
+      "title": "LoanProduct",
+      "description": "Configurable digital loan product template",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "minAmountKes": { "type": "number" },
+        "maxAmountKes": { "type": "number" },
+        "minDurationDays": { "type": "integer" },
+        "maxDurationDays": { "type": "integer" },
+        "annualInterestRatePercent": { "type": "number" },
+        "processingFeePercent": { "type": "number" },
+        "interestMethod": { "type": "string", "enum": ["FLAT_RATE", "REDUCING_BALANCE"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "minAmountKes", "maxAmountKes", "minDurationDays", "maxDurationDays", "annualInterestRatePercent", "processingFeePercent", "interestMethod", "active", "createdAt", "updatedAt"]
+    },
+    "LoanApplication": {
+      "title": "LoanApplication",
+      "description": "Customer loan request and automated/manual assessment record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "requestedAmountKes": { "type": "number" },
+        "approvedAmountKes": { "type": "number" },
+        "durationDays": { "type": "integer" },
+        "repaymentFrequency": { "type": "string", "enum": ["WEEKLY", "BIWEEKLY", "MONTHLY"] },
+        "interestMethod": { "type": "string", "enum": ["FLAT_RATE", "REDUCING_BALANCE"] },
+        "purpose": { "type": "string" },
+        "calculatedTotalRepayableKes": { "type": "number" },
+        "assessmentScore": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED", "MORE_INFO_REQUIRED", "DISBURSED"] },
+        "decisionType": { "type": "string", "enum": ["AUTO", "MANUAL", "PENDING"] },
+        "decisionReason": { "type": "string" },
+        "agreementAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "productName", "requestedAmountKes", "durationDays", "repaymentFrequency", "interestMethod", "purpose", "calculatedTotalRepayableKes", "assessmentScore", "status", "decisionType", "decisionReason", "agreementAccepted", "createdAt", "updatedAt"]
+    },
+    "ApprovedLoan": {
+      "title": "ApprovedLoan",
+      "description": "Active or settled disbursed loan ledger",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "applicationId": { "type": "string" },
+        "accountNumber": { "type": "string" },
+        "productName": { "type": "string" },
+        "principalKes": { "type": "number" },
+        "totalPayableKes": { "type": "number" },
+        "amountRepaidKes": { "type": "number" },
+        "outstandingBalanceKes": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "OVERDUE", "SETTLED", "RESTRUCTURED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "applicationId", "accountNumber", "productName", "principalKes", "totalPayableKes", "amountRepaidKes", "outstandingBalanceKes", "status", "createdAt", "updatedAt"]
+    },
+    "MpesaPayment": {
+      "title": "MpesaPayment",
+      "description": "Safaricom Daraja STK Push repayment record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "loanId": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "amountKes": { "type": "number" },
+        "checkoutRequestId": { "type": "string" },
+        "mpesaReceiptNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["STK_INITIATED", "CONFIRMED", "FAILED", "RECONCILED_MANUAL"] },
+        "paymentType": { "type": "string", "enum": ["PARTIAL", "INSTALMENT", "FULL_SETTLEMENT", "EARLY_SETTLEMENT", "OVERDUE"] },
+        "reconciled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "loanId", "phoneNumber", "amountKes", "checkoutRequestId", "status", "paymentType", "reconciled", "createdAt", "updatedAt"]
+    },
+    "CustomerNotification": {
+      "title": "CustomerNotification",
+      "description": "In-app and reminder notification record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "readStatus": { "type": "boolean" },
+        "dedupKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "title", "message", "readStatus", "dedupKey", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support inquiry, complaint, or payment dispute",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "subject": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminResponse": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "subject", "description", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized administrator role registry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["LOAN_OFFICER", "ADMIN", "SUPER_ADMIN"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "role", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global platform configuration and automated approval thresholds",
+      "type": "object",
+      "properties": {
+        "paybillNumber": { "type": "string" },
+        "autoApprovalEnabled": { "type": "boolean" },
+        "autoApproveMinScore": { "type": "integer" },
+        "autoApproveMaxAmountKes": { "type": "number" },
+        "remindersEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["paybillNumber", "autoApprovalEnabled", "autoApproveMinScore", "autoApproveMaxAmountKes", "remindersEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authenticated user account metadata"
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CustomerProfile" },
+      "description": "Customer KYC & financial profile isolated under owner"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/CustomerNotification" },
+      "description": "User-scoped automated repayment reminders and alerts"
+    },
+    "/loan_products/{productId}": {
+      "schema": { "$ref": "#/entities/LoanProduct" },
+      "description": "Admin-configured lending products"
+    },
+    "/loan_applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/LoanApplication" },
+      "description": "Customer loan applications and automated/manual decisions"
+    },
+    "/approved_loans/{loanId}": {
+      "schema": { "$ref": "#/entities/ApprovedLoan" },
+      "description": "Disbursed and settled loan accounts"
+    },
+    "/mpesa_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/MpesaPayment" },
+      "description": "Verified Safaricom Daraja M-Pesa payment records"
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets and dispute tracking"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin and Loan Officer role registry"
+    },
+    "/system_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Platform global settings"
+    }
+  }
+}

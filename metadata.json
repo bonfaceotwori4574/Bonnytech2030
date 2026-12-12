@@ -1,0 +1,6 @@
+{
+  "name": "KopaSwift",
+  "description": "Digital loan management platform with customer self-service, automated credit assessment, M-Pesa repayments, scheduled reminders, and multi-role administration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
